@@ -1,0 +1,44 @@
+{
+  "id": "./index.html",
+  "name": "日序 · Rixu 手机版",
+  "short_name": "日序",
+  "description": "把手机里的照片排成有节奏的短片：手写日记、胶片光阴、独立杂志三套模板，离线编辑，本机导出视频。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#0e0f11",
+  "theme_color": "#111214",
+  "categories": [
+    "photo",
+    "productivity",
+    "video"
+  ],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "prefer_related_applications": false
+}
