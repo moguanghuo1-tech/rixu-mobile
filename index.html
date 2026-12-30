@@ -10,6 +10,30 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="日序">
+<script>
+(() => {
+  let pref = 'system';
+  try { pref = localStorage.getItem('rixu:appearance') || 'system'; } catch (_) { /* ignore */ }
+  if (!['system', 'light', 'dark'].includes(pref)) pref = 'system';
+  const light = pref === 'light' || (pref === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
+  document.documentElement.dataset.theme = light ? 'light' : 'dark';
+  document.documentElement.dataset.appearance = pref;
+  document.documentElement.style.colorScheme = light ? 'light' : 'dark';
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) themeMeta.content = light ? '#f5efe3' : '#111214';
+})();
+</script>
+<script>
+(() => {
+  if (!('serviceWorker' in navigator)) return;
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || window.__rixuUpdateReloading) return;
+    window.__rixuUpdateReloading = true;
+    location.reload();
+  });
+})();
+</script>
 <title>日序 · 手机版</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -25,7 +49,7 @@
       <svg class="brand-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     </button>
     <span id="saveState" class="save-state saved" role="status" aria-live="polite"><i></i><span>已保存</span></span>
-    <button id="menuBtn" class="icon-btn" type="button" aria-label="更多与备份" title="更多与备份">
+    <button id="menuBtn" class="icon-btn" type="button" aria-label="更多、外观与备份" title="更多、外观与备份">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>
     </button>
     <button id="exportBtn" class="btn btn-gold btn-compact" type="button" disabled>
@@ -36,8 +60,10 @@
   <main>
     <section class="studio-panel" aria-label="影片预览">
       <div id="stageFrame" class="stage-frame">
-        <canvas id="stageCanvas" width="1280" height="720" aria-label="影片实时预览"></canvas>
-        <img id="stagePreviewImage" class="stage-image" alt="影片实时预览" draggable="false" hidden>
+        <div id="stageViewport" class="stage-viewport">
+          <canvas id="stageCanvas" width="1280" height="720" aria-label="影片实时预览"></canvas>
+          <img id="stagePreviewImage" class="stage-image" alt="影片实时预览" draggable="false" hidden>
+        </div>
         <div id="stageEmpty" class="stage-empty">
           <svg viewBox="0 0 120 84" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><g transform="rotate(-12 44 34)"><rect x="16" y="9" width="56" height="55" rx="4" fill="#24221c"/><path d="M22 51h42"/></g><g transform="rotate(7 69 42)" fill="#353027"><rect x="39" y="16" width="64" height="59" rx="4"/><path d="M45 60l16-21 11 13 7-8 18 16z"/><circle cx="84" cy="31" r="5"/></g></svg>
           <b>把日子，排成一部短片</b>
@@ -47,6 +73,9 @@
         <span id="stageBadge" class="stage-badge" hidden>预览</span>
         <button id="fullscreenBtn" class="stage-tool" type="button" aria-label="全屏预览" title="全屏预览" hidden>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6"/></svg>
+        </button>
+        <button id="immersiveExitBtn" class="stage-tool immersive-exit" type="button" aria-label="退出全屏预览" title="退出全屏" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
         </button>
       </div>
       <div class="transport" aria-label="播放控制">
@@ -161,8 +190,15 @@
 <dialog id="photoDialog" class="photo-dialog" aria-label="照片大图">
   <div class="photo-shell">
     <div class="photo-top"><span id="photoInfo"></span><button id="photoCloseBtn" type="button" class="sheet-close" aria-label="关闭大图"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
-    <div class="photo-canvas-wrap"><img id="photoLarge" alt="照片大图"></div>
-    <div class="photo-bottom"><span id="photoIndex" class="muted small"></span><button id="photoUseBtn" type="button" class="btn btn-ghost">选择这张</button></div>
+    <div id="photoCanvasWrap" class="photo-canvas-wrap"><img id="photoLarge" alt="照片大图" draggable="false"><span class="photo-hint" aria-hidden="true">左右滑动切换 · 双指或双击放大</span></div>
+    <div class="photo-bottom">
+      <div class="photo-pager">
+        <button id="photoPrevBtn" class="photo-nav" type="button" aria-label="上一张照片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
+        <span id="photoIndex" class="muted small"></span>
+        <button id="photoNextBtn" class="photo-nav" type="button" aria-label="下一张照片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5 7 7-7 7"/></svg></button>
+      </div>
+      <button id="photoUseBtn" type="button" class="btn btn-ghost">选择这张</button>
+    </div>
   </div>
 </dialog>
 
@@ -288,11 +324,22 @@
     <div class="sheet-grip"></div>
     <div class="sheet-head"><h2 id="menuTitle">更多</h2><button class="sheet-close" type="button" data-close="menuDialog" aria-label="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <div class="sheet-body menu-body">
+      <section class="appearance-card" aria-label="外观设置">
+        <div class="appearance-copy">
+          <span class="menu-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6m9.6 9.6 1.6 1.6m0-12.8-1.6 1.6m-9.6 9.6-1.6 1.6"/><circle cx="12" cy="12" r="4"/></svg></span>
+          <span><b id="appearanceTitle">外观</b><small id="appearanceNote">跟随系统自动切换白天 / 黑夜</small></span>
+        </div>
+        <div class="appearance-options" role="group" aria-label="外观模式">
+          <button type="button" data-appearance-choice="system" aria-pressed="false">跟随系统</button>
+          <button type="button" data-appearance-choice="light" aria-pressed="false">白天</button>
+          <button type="button" data-appearance-choice="dark" aria-pressed="false">黑夜</button>
+        </div>
+      </section>
       <button id="backupBtn" type="button" class="menu-item"><span class="menu-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-4-4 4 4 4-4M5 17v3h14v-3"/></svg></span><span><b>备份当前作品</b><small>把照片、字幕、配乐选择一起存成一个文件</small></span><svg class="menu-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
       <button id="restoreBtn" type="button" class="menu-item"><span class="menu-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V5m-4 4 4-4 4 4M5 15v4h14v-4"/></svg></span><span><b>从备份恢复</b><small>用之前备份的 JSON 新建一部作品</small></span><svg class="menu-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
       <button id="installBtn" type="button" class="menu-item"><span class="menu-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M11 18h2"/></svg></span><span><b id="installBtnTitle">安装到手机桌面</b><small id="installBtnNote">像普通应用一样打开</small></span><svg class="menu-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
       <button id="aboutBtn" type="button" class="menu-item"><span class="menu-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.2"/></svg></span><span><b>关于与离线使用</b><small>版本、隐私和配乐许可</small></span><svg class="menu-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
-      <p class="version-line">日序 · Rixu 手机版 1.0.0 · 离线可用</p>
+      <p class="version-line">日序 · Rixu 手机版 1.1.0 · 离线可用</p>
     </div>
   </div>
 </dialog>

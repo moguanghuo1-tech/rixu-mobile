@@ -1,5 +1,5 @@
 /* 日序 · 手机版 Service Worker：首次打开后把整个应用和 5 首内置配乐缓存到手机，之后断网也能打开。 */
-const CACHE = 'rixu-mobile-v1.0.0-3';
+const CACHE = 'rixu-mobile-v1.1.0-1';
 const INDEX = './index.html';
 const ASSETS = [
   './index.html',
